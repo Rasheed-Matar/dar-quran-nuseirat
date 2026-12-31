@@ -73,7 +73,7 @@ m.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 m.onchange=async e=>{if(e.target.id=='area'){area=e.target.value;render()}
  if(e.target.id=='imp'){try{const a=JSON.parse(await e.target.files[0].text());a.forEach(save);alert('تم استيراد '+a.length+' دورة')}catch(x){fail(x)}}};
 m.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
- if(f.id=='login')return firebase.auth().signInWithEmailAndPassword(v.email,v.pw).catch(()=>alert('البريد أو كلمة المرور غير صحيحة، أو لا يوجد اتصال'));
+ if(f.id=='login')return firebase.auth().signInWithEmailAndPassword(v.email,v.pw).catch(x=>alert('تعذّر الدخول\n'+x.code));
  if(f.id=='cf'){const c={...edit,...v};c.count=+c.count;c.pass=+c.pass||0;
   if(c.pass>c.count)return alert('عدد الناجحين أكبر من عدد المشاركين');
   if(!c.no){c.area=admin()?v.area:me.area;const base=conf.year*10000+(conf.areas.indexOf(c.area)+1)*1000;
