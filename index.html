@@ -108,7 +108,8 @@ const LISTS={types:'أسماء الدورات',areas:'المناطق',mosques:'�
 function listsTab(){return `<form class="f" id="st"><label>سنة الخطة والدورات<input name="year" type="number" value="${conf.year}"></label><button class="p">حفظ السنة</button></form><div class="bar"><button class="d" data-a="clear">تفريغ أسماء الدورات والمناطق</button><button data-a="pull">جلب المساجد من الدورات المسجلة</button></div><div class="g">${Object.entries(LISTS).map(([k,l])=>`<div class="c"><strong>${l}</strong><form class="bar" data-add="${k}"><input name="v" required placeholder="اسم جديد"><button class="p">إضافة</button></form><ul>${conf[k].filter(Boolean).map(v=>`<li>${h(v)}<button class="d" data-k="${k}" data-v="${h(v)}">حذف</button></li>`).join('')}</ul></div>`).join('')}</div><label>استيراد بيانات الكشف (seed.json)<input type="file" id="imp" accept=".json"></label>`}
 const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'],SLOTS=['الظهر','العصر','المغرب','العشاء'];
 const checks=(n,a,cur)=>a.map(x=>`<label class="chk"><input type="checkbox" name="${n}" value="${x}" ${cur.includes(x)?'checked':''}>${x}</label>`).join('');
-function schedule(c){const cur=c.time||'';return `<fieldset><legend>مواعيد الدورة${cur?' (الحالي: '+h(cur)+')':''}</legend><div class="bar">${checks('day',DAYS,cur)}</div><div class="bar">${checks('slot',SLOTS,cur)}</div><label>وقت محدد (اختياري)<input name="at" type="time" value="${(cur.match(/\d\d:\d\d/)||[''])[0]}"></label></fieldset>`}
+function schedule(c){const cur=c.time||'',parts=cur.split('، ');return `<fieldset><legend>مواعيد الدورة${cur?' (الحالي: '+h(cur)+')':''}</legend>${DAYS.map((d,i)=>{const x=parts.find(p=>p.startsWith(d+' '))||'',slot=SLOTS.find(s=>x.includes(s))||'',at=(x.match(/\d\d:\d\d/)||[''])[0];
+ return `<div class="bar"><label class="chk" style="min-width:110px"><input type="checkbox" name="day" value="${d}" ${x?'checked':''}>${d}</label><select name="slot${i}"><option value="">— الفترة —</option>${opts(SLOTS,slot)}</select><label class="chk">أو الساعة<input name="at${i}" type="time" value="${at}"></label></div>`}).join('')}</fieldset>`}
 function teacherOpts(a,cur){const n=teach.filter(r=>r.area===a).map(r=>r.name).sort((x,y)=>x.localeCompare(y,'ar'));
  if(cur&&!n.includes(cur))n.unshift(cur);
  return `<option value="">${n.length?'اختر المدرس':'لا يوجد مدرسون لهذا المركز، أضفهم من تبويب المدرسون'}</option>`+opts(n,cur)}
@@ -162,9 +163,11 @@ m.onchange=async e=>{if(e.target.name=='area'&&e.target.closest('#cf'))e.target.
 m.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
  if(f.id=='login')return firebase.auth().signInWithEmailAndPassword(loginId(v.email),v.pw).catch(x=>alert('تعذّر الدخول\n'+x.code));
  if(f.id=='cf'){const c={...edit,...v};
-  if(!c.exam){const fd=new FormData(f),days=fd.getAll('day'),slots=fd.getAll('slot');
-   if(days.length||slots.length||v.at){if(!days.length||!(slots.length||v.at))return alert('اختر الأيام والوقت');c.time=[days.join('، '),slots.join('، '),v.at].filter(Boolean).join(' / ')}
-   else if(!c.time)return alert('اختر مواعيد الدورة')}
+  if(!c.exam){const days=new FormData(f).getAll('day');
+   const list=days.map(d=>{const i=DAYS.indexOf(d),s=v['slot'+i],a=v['at'+i];return s||a?[d,s,a&&'الساعة '+a].filter(Boolean).join(' '):''});
+   if(list.includes(''))return alert('حدد الفترة أو الساعة لكل يوم مختار');
+   if(list.length)c.time=list.join('، ');else if(!c.time)return alert('اختر مواعيد الدورة')}
+  DAYS.forEach((d,i)=>{delete c['slot'+i];delete c['at'+i]});
   delete c.exam;delete c.day;delete c.slot;delete c.at;c.status=c.status||conf.statuses[0];c.count=+c.count;c.pass=+c.pass||0;
   if(c.pass>c.count)return alert('عدد الناجحين أكبر من عدد المشاركين');
   if(!c.no){c.area=admin()?v.area:me.area;const n=conf.areas.indexOf(c.area)+1,base=conf.year*(n<10?10000:1000000)+n*1000;
