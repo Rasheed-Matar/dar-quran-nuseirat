@@ -1,7 +1,8 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a7d45"><link rel="apple-touch-icon" href="icon-192.png">
 <title>دار القرآن الكريم - النصيرات الشمالية</title>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preconnect" href="https://www.gstatic.com"><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com">
 <style>
 :root{--g:#0a7d45;--r:#b5443c;--k:#3f4043;--bg:#f6f8f7;--l:#dde5e0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--k);font:15px Tajawal,Tahoma,sans-serif}
@@ -62,13 +63,16 @@ body.nav #side{transform:none;visibility:visible;box-shadow:-8px 0 30px #0005}bo
 .w.cards td:last-child{border-bottom:0}.w.cards td::before{content:attr(data-l);margin-inline-end:auto;font-weight:800;color:var(--g)}
 .w.cards td[colspan]{justify-content:center}.w.cards td[colspan]::before{content:none}.w.cards td>div{flex:1;min-width:160px}.w.cards td .tag{margin:0}
 @media print{.w{overflow:visible}table,td.tm{white-space:normal;min-width:0}header button,.bar,.x,form,#side{display:none}}
-</style></head><body>
+#splash{display:grid;justify-items:center;gap:18px;color:#fff;font-size:16px}#splash img{width:104px;height:104px;border-radius:50%;background:#fff;border:3px solid #c9a44c;padding:3px}
+#splash i{width:34px;height:34px;border-radius:50%;border:3px solid #ffffff44;border-top-color:#c9a44c;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#m.in,#login{animation:in .3s ease both}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+</style></head><body class="auth">
 <header><button id="menu" aria-label="القائمة" hidden>☰</button><img src="data:image/jpeg;base64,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" alt="الشعار"><h1>دار القرآن الكريم - النصيرات الشمالية</h1><span id="who"></span><span id="net" hidden></span><button id="inst" hidden>📲 تثبيت التطبيق</button><button id="out" hidden>خروج</button></header>
-<div id="wrap"><nav id="side" hidden></nav><main id="m">جارٍ التحميل…</main></div>
+<div id="wrap"><nav id="side" hidden></nav><main id="m"></main></div>
+<script>document.getElementById('m').innerHTML='<div id="splash" role="status"><img alt="" src="'+document.querySelector('header img').src+'"><i></i><span>دار القرآن الكريم</span></div>'</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 // ضع إعدادات مشروع Firebase هنا. ما دامت فارغة يعمل البرنامج بوضع التجربة (بيانات على هذا الجهاز فقط)
 const CFG={apiKey:"AIzaSyCAE90p-Fw59BEOM5_uiLpKS6sGRbMqw5Y",authDomain:"dar-quran-nuseirat.firebaseapp.com",projectId:"dar-quran-nuseirat",appId:"1:870898883868:web:095c4fcf7214be33a46ed9"};
@@ -84,6 +88,9 @@ const pool=()=>[...teach,...names];
 const nameTaken=(n,old)=>pool().find(r=>norm(r.name)===norm(n)&&norm(r.name)!==norm(old));
 async function idElsewhere(sid){if(DEMO||admin()||teach.some(r=>r.sid===sid))return false;
  try{await db.doc('teachers/'+sid).get({source:'server'});return false}catch(x){return x.code==='permission-denied'}}
+let xlLoad;
+const loadXlsx=()=>window.XLSX?Promise.resolve():xlLoad||=new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+ t.onload=ok;t.onerror=()=>{t.remove();xlLoad=null;no(Error('تعذّر تحميل مكتبة Excel، تحقق من الإنترنت'))};document.head.append(t)});
 const newStatus=v=>v==='الشهادات عالقة'?'تم الاختبار':v;
 // اسم ثنائي: الأول والعائلة، مع إبقاء الأسماء المركبة (عبد الله، أبو عون، صلاح الدين)
 const shortName=n=>{const p=String(n||'').trim().replace(/(^|\s)(عبد|أبو|ابو|آل)\s+/g,'$1$2\u00a0').replace(/\s+(الله|الدين)(?=\s|$)/g,'\u00a0$1').split(/ +/);return p.length>2?p[0]+' '+p[p.length-1]:p.join(' ')};
@@ -141,7 +148,7 @@ async function rename(k,old){if(!navigator.onLine)return alert('تعديل ال�
  try{let batch=db.batch(),c=0;for(const [col,id] of todo){batch.update(db.collection(col).doc(id),{[f]:n});if(++c==400){await batch.commit();batch=db.batch();c=0}}
   batch.set(db.doc('config/main'),next);await batch.commit()}catch(x){fail(x)}}
 let pre=null; // بيانات ملف Excel بانتظار الاعتماد
-async function importXl(file,kind){const wb=XLSX.read(await file.arrayBuffer());
+async function importXl(file,kind){await loadXlsx();const wb=XLSX.read(await file.arrayBuffer());
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}).map(row=>toRec(row,kind));
  if(!rows.length)return alert('الملف لا يحتوي على بيانات');
  const course=courses.find(c=>c.no==sc);
@@ -344,8 +351,8 @@ m.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  else if(d.e)edit={...courses.find(c=>c.no==d.e)};
  else if(!admin()&&(d.d||d.t||d.s)){if(confirm('إرسال طلب حذف إلى المشرف العام؟'))mark(d.d?'courses':d.t?'teachers':'students',d.d||d.t||d.s,true);return}
  else if(d.ok||d.no){const [k,id]=(d.ok||d.no).split('|'),r=pending().find(r=>r.k==k&&r.id==id);if(!r)return;if(d.no)mark(k,id,false);else if(confirm('حذف '+r.name+' نهائيًا؟'))approve(r);return}
- else if(d.exp){exportXl(d.exp);return}
- else if(d.tpl){template(d.tpl);return}
+ else if(d.exp){loadXlsx().then(()=>exportXl(d.exp)).catch(fail);return}
+ else if(d.tpl){loadXlsx().then(()=>template(d.tpl)).catch(fail);return}
  else if(d.t){const r=teach.find(x=>x.sid==d.t);if(r&&confirm('حذف المدرس '+r.name+'؟')){putTeacher(r,true);render()}return}
  else if(d.s){const s=students.find(x=>x.key==d.s);if(s&&confirm('حذف الطالب '+s.name+'؟'))putStudent(s,s.key,true);return}
  else if(d.d){if(students.some(s=>s.course==d.d))return alert('احذف طلاب الدورة من تبويب الطلاب أولًا');if(confirm('حذف الدورة '+d.d+'؟'))del(d.d);return}
@@ -405,10 +412,11 @@ function csv(){const k=['no','area','type','teacher','count','mosque','time','da
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='الدورات.csv';a.click()}
 
 // حالة الاتصال ورفع البيانات
-let netRun=0;
+let netRun=0,stale=false; // stale: المعروض من الجهاز ولم يتأكد من الإنترنت بعد
 async function net(){const el=$('#net'),run=++netRun,show=t=>{if(run==netRun){el.textContent=t;el.hidden=!t}};
  if(!navigator.onLine)return show('غير متصل — تُحفظ البيانات على الجهاز');
  if(!db||!me)return show('');
+ if(stale)return show('⏳ بيانات محفوظة، جارٍ التحديث…');
  const t=setTimeout(()=>show('⏳ جارٍ رفع البيانات…'),800);
  try{await db.waitForPendingWrites()}catch{}clearTimeout(t);show('')}
 addEventListener('online',net);addEventListener('offline',net);
@@ -422,22 +430,42 @@ net();
 
 if(DEMO){me={role:'admin'};try{const s=JSON.parse(localStorage.dq);conf={...DEF,...s.conf,statuses:DEF.statuses};courses=s.courses;students=s.students||[];teach=s.teach||[]}catch{}render()}
 else{firebase.initializeApp(CFG);db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- firebase.auth().onAuthStateChanged(async u=>{unsub.forEach(f=>f());unsub=[];me=null;courses=[];students=[];teach=[];users=[];tab='dash';area='';edit=null;pre=null;fType=fStatus='';$('#side').hidden=$('#menu').hidden=true;$('#out').hidden=!u;$('#who').textContent='';
-  document.body.classList.toggle('auth',!u);
+ const splash=m.innerHTML;let run=0,timer,frame;
+ firebase.auth().onAuthStateChanged(async u=>{const id=++run;clearTimeout(timer);unsub.forEach(f=>f());unsub=[];me=null;courses=[];students=[];teach=[];users=[];names=[];tab='dash';area='';edit=null;tEdit=null;supEdit=null;pre=null;dirty=false;fType=fStatus='';$('#side').hidden=$('#menu').hidden=true;$('#out').hidden=!u;$('#who').textContent='';
+  document.body.classList.add('auth');m.classList.remove('in');
   if(!u){m.innerHTML=loginView();return}
-  try{const d=(await db.doc('users/'+u.uid).get()).data();if(!d||!d.active){m.textContent='هذا الحساب غير مفعّل. راجع المشرف العام.';return}
-   me=d;const q=db.collection('courses');
-   const watch=(ref,fn)=>unsub.push(ref.onSnapshot(s=>{fn(s);if(!edit&&!dirty)render();net()},fail));
-   watch(db.collection('names'),s=>names=s.docs.map(x=>x.data()));
-   watch(db.doc('users/'+u.uid),s=>{const d=s.data();if(d&&d.area!==me.area)location.reload()});
-   // تعبئة دليل الأسماء بالمدرسين المسجلين سابقًا (يقوم بها المشرف العام تلقائيًا)
+  m.innerHTML=splash;
+  const stop=t=>{document.body.classList.remove('auth');m.textContent=t};
+  try{const ref=db.doc('users/'+u.uid);
+   // من الجهاز أولًا ليفتح فورًا، ومن الإنترنت إن لم يكن محفوظًا
+   let d=(await ref.get({source:'cache'}).catch(()=>null))?.data();if(!d?.active)d=(await ref.get()).data();
+   if(id!==run)return;if(!d||!d.active)return stop('هذا الحساب غير مفعّل. راجع المشرف العام.');
+   me=d;const waiting=new Set(),last={},fresh=new Set(),flag='dqSynced:'+u.uid;let ready=false;stale=true;
+   const draw=()=>{if(!edit&&!dirty)render();net()};
+   const show=()=>{if(ready||id!==run)return;ready=true;clearTimeout(timer);document.body.classList.remove('auth');m.classList.add('in');scrollTo(0,0);render();net();setTimeout(()=>loadXlsx().catch(()=>{}),4000)};
+   const mine=c=>admin()?db.collection(c):db.collection(c).where('area','==',me.area);
+   const rows=x=>x.docs.map(y=>y.data());
+   const sources=[['conf',db.doc('config/main'),x=>conf={...DEF,...x.data(),statuses:DEF.statuses}],
+    ['courses',mine('courses'),x=>courses=rows(x)],['teachers',mine('teachers'),x=>teach=rows(x)],['students',mine('students'),x=>students=rows(x)],
+    ...(admin()?[['users',db.collection('users'),x=>users=x.docs.map(y=>({id:y.id,...y.data()}))]]:[])];
+   // سبق تنزيل البيانات على هذا الجهاز: تُعرض فورًا دون انتظار الإنترنت
+   let saved=false;try{saved=!!localStorage.getItem(flag)}catch{}
+   if(saved){await Promise.all(sources.map(async([k,q,fn])=>{try{const x=await q.get({source:'cache'});last[k]=JSON.stringify(fn(x))}catch{}}));
+    if(id!==run)return;show()}
+   for(const [key] of sources)waiting.add(key);
+   for(const [key,q,fn] of sources)unsub.push(q.onSnapshot({includeMetadataChanges:true},x=>{const now=JSON.stringify(fn(x)),changed=now!==last[key];last[key]=now;
+     // أول تنزيل: ننتظر بيانات الإنترنت، إلا إذا كان الجهاز غير متصل
+     if(!x.metadata.fromCache||(!ready&&!navigator.onLine))waiting.delete(key);
+     if(!x.metadata.fromCache)fresh.add(key);
+     if(stale&&fresh.size===sources.length){stale=false;try{localStorage.setItem(flag,'1')}catch{}net()}
+     if(!ready){if(!waiting.size)show()}else if(changed){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}},fail));
+   // دليل الأسماء لا يؤخر فتح الصفحة
+   unsub.push(db.collection('names').onSnapshot(x=>names=x.docs.map(y=>y.data()),()=>{}));
+   unsub.push(ref.onSnapshot(x=>{if(x.metadata.fromCache)return;const n=x.data();if(!n?.active||n.area!==me.area||n.role!==me.role)location.reload()},()=>{}));
+   timer=setTimeout(show,6000);
+   // نقل أسماء المدرسين المسجلين سابقًا إلى الدليل المشترك
    if(admin())Promise.all([db.collection('teachers').get(),db.collection('names').get()]).then(([t,n])=>{const have=new Set(n.docs.map(x=>x.id));
-    t.docs.map(x=>x.data()).filter(r=>!have.has(norm(r.name))).forEach(r=>db.collection('names').doc(norm(r.name)).set({name:r.name,area:r.area}).catch(fail))}).catch(()=>{});
-   watch(db.doc('config/main'),s=>conf={...DEF,...s.data(),statuses:DEF.statuses});
-   watch(admin()?q:q.where('area','==',me.area),s=>courses=s.docs.map(x=>x.data()));
-   const tq=db.collection('teachers');watch(admin()?tq:tq.where('area','==',me.area),s=>teach=s.docs.map(x=>x.data()));
-   const sq=db.collection('students');watch(admin()?sq:sq.where('area','==',me.area),s=>students=s.docs.map(x=>x.data()));
-   if(admin())watch(db.collection('users'),s=>users=s.docs.map(x=>({id:x.id,...x.data()})))
-  }catch(x){fail(x)}});
+    t.docs.map(x=>x.data()).filter(r=>!have.has(norm(r.name))).forEach(r=>db.collection('names').doc(norm(r.name)).set({name:r.name,area:r.area}).catch(fail))}).catch(()=>{})
+  }catch(x){stop('تعذّر فتح البيانات. تحقق من الإنترنت ثم أعد فتح التطبيق.')}});
  $('#out').onclick=()=>{if(!navigator.onLine&&!confirm('أنت غير متصل، ولن تستطيع الدخول مجددًا قبل عودة الإنترنت. هل تخرج؟'))return;firebase.auth().signOut()}}
 </script></body></html>
