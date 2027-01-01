@@ -75,7 +75,15 @@ const CFG={apiKey:"AIzaSyCAE90p-Fw59BEOM5_uiLpKS6sGRbMqw5Y",authDomain:"dar-qura
 const DEMO=!CFG.apiKey;
 const DEF={areas:[],
 types:[],statuses:["دورة قائمة","تم الاختبار","تم استخراج الشهادات"],year:2026,mosques:[],teachers:[],plan:{}};
-let db,me,conf=DEF,courses=[],users=[],tab='dash',area='',edit=null,unsub=[],basis='done',dirty=false,pick=false,students=[],sc='',teach=[];
+let db,me,conf=DEF,courses=[],users=[],tab='dash',area='',edit=null,unsub=[],basis='done',dirty=false,pick=false,students=[],sc='',teach=[],names=[],tEdit=null;
+// توحيد الكتابة لكشف التكرار (الهمزات، التاء المربوطة، المسافات)
+const norm=n=>String(n||'').replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\//g,' ').trim().replace(/\s+/g,' ').replace(/عبد /g,'عبد');
+const mNorm=n=>norm(n).replace(/^(مسجد|مصلي) /,'');
+// أسماء المدرسين في كل المراكز (الاسم والمنطقة فقط)
+const pool=()=>[...teach,...names];
+const nameTaken=(n,old)=>pool().find(r=>norm(r.name)===norm(n)&&norm(r.name)!==norm(old));
+async function idElsewhere(sid){if(DEMO||admin()||teach.some(r=>r.sid===sid))return false;
+ try{await db.doc('teachers/'+sid).get({source:'server'});return false}catch(x){return x.code==='permission-denied'}}
 const newStatus=v=>v==='الشهادات عالقة'?'تم الاختبار':v;
 // اسم ثنائي: الأول والعائلة، مع إبقاء الأسماء المركبة (عبد الله، أبو عون، صلاح الدين)
 const shortName=n=>{const p=String(n||'').trim().replace(/(^|\s)(عبد|أبو|ابو|آل)\s+/g,'$1$2\u00a0').replace(/\s+(الله|الدين)(?=\s|$)/g,'\u00a0$1').split(/ +/);return p.length>2?p[0]+' '+p[p.length-1]:p.join(' ')};
@@ -107,8 +115,31 @@ const HEAD={sid:'رقم الهوية',name:'الاسم رباعي',phone:'رقم
 const COLS={stu:['sid','name'],tea:['sid','name','phone']};
 function toRec(row,kind){const r={};for(const k of COLS[kind]){const key=Object.keys(row).find(c=>c.trim()===HEAD[k]);r[k]=latin(String(key?row[key]:''))}
  if(/^\d{7,8}$/.test(r.sid))r.sid=r.sid.padStart(9,'0');if(/^5\d{8}$/.test(r.phone))r.phone='0'+r.phone;return r}
-function putTeacher(r,remove){teach=teach.filter(x=>x.sid!=r.sid);if(!remove)teach.push(r);
- if(DEMO)local();else{const d=db.collection('teachers').doc(r.sid);(remove?d.delete():d.set(r)).catch(fail)}}
+function putTeacher(r,remove){const old=teach.find(x=>x.sid==r.sid);teach=teach.filter(x=>x.sid!=r.sid);if(!remove)teach.push(r);
+ if(DEMO)return local();const batch=db.batch(),t=db.collection('teachers').doc(r.sid),n=x=>db.collection('names').doc(norm(x));
+ if(remove){batch.delete(t);batch.delete(n(r.name))}else{batch.set(t,r);batch.set(n(r.name),{name:r.name,area:r.area});
+  if(old&&norm(old.name)!==norm(r.name))batch.delete(n(old.name))}
+ batch.commit().catch(fail)}
+// إضافة مسجد: متاحة للمشرف العام والميداني
+function addMosque(btn){const n=(prompt('اسم المسجد الجديد')||'').trim();if(!n)return;
+ const found=conf.mosques.find(x=>mNorm(x)===mNorm(n)),input=btn.form?.elements.mosque;
+ if(found)alert('المسجد موجود مسبقًا: '+found);
+ else{conf={...conf,mosques:[...conf.mosques,n]};DEMO?local():db.doc('config/main').update({mosques:firebase.firestore.FieldValue.arrayUnion(n)}).catch(fail);
+  $('#dm')?.insertAdjacentHTML('beforeend',`<option>${h(n)}</option>`)}
+ if(input)input.value=found||n}
+// تعديل اسم دورة أو منطقة أو مسجد، مع تحديث كل السجلات المرتبطة به
+async function rename(k,old){if(!navigator.onLine)return alert('تعديل الأسماء يحتاج اتصالًا بالإنترنت');
+ const n=(prompt('الاسم الجديد',old)||'').trim();if(!n||n===old)return;
+ if(n==='_main'||conf[k].some(x=>x!==old&&(k=='mosques'?mNorm(x)===mNorm(n):norm(x)===norm(n))))return alert('هذا الاسم موجود مسبقًا');
+ const f={types:'type',areas:'area',mosques:'mosque'}[k],sw=o=>Object.fromEntries(Object.entries(o||{}).map(([key,v])=>[key===old?n:key,v]));
+ const next={...conf,[k]:conf[k].map(x=>x===old?n:x)};
+ if(k!='mosques')next.plan=Object.fromEntries(Object.entries(conf.plan||{}).map(([y,p])=>[y,k=='areas'?sw(p):Object.fromEntries(Object.entries(p).map(([a,t])=>[a,sw(t)]))]));
+ const sets=[['courses',courses,x=>String(x.no)],...(k=='areas'?[['students',students,x=>x.key],['teachers',teach,x=>x.sid],['names',names,x=>norm(x.name)],['users',users,x=>x.id]]:[])];
+ const todo=sets.flatMap(([col,list,id])=>list.filter(x=>x[f]===old).map(x=>{x[f]=n;return[col,id(x)]}));
+ conf=next;if(area===old)area=n;
+ if(DEMO)return local();render();
+ try{let batch=db.batch(),c=0;for(const [col,id] of todo){batch.update(db.collection(col).doc(id),{[f]:n});if(++c==400){await batch.commit();batch=db.batch();c=0}}
+  batch.set(db.doc('config/main'),next);await batch.commit()}catch(x){fail(x)}}
 let pre=null; // بيانات ملف Excel بانتظار الاعتماد
 async function importXl(file,kind){const wb=XLSX.read(await file.arrayBuffer());
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}).map(row=>toRec(row,kind));
@@ -116,20 +147,22 @@ async function importXl(file,kind){const wb=XLSX.read(await file.arrayBuffer());
  const course=courses.find(c=>c.no==sc);
  pre={kind,rows,course,area:kind=='stu'?course.area:admin()?$('#ta').value:me.area};render();scrollTo(0,0)}
 function checkRows(){const {kind,rows,course}=pre,seen=new Set();
- const have=new Set(kind=='stu'?students.filter(s=>s.course==course.no).map(s=>s.sid):teach.map(s=>s.sid));
+ const have=new Set(kind=='stu'?students.filter(s=>s.course==course.no).map(s=>s.sid):teach.map(s=>s.sid)),seenN=new Set();
  return rows.map(r=>{const miss=COLS[kind].filter(k=>!r[k]).map(k=>HEAD[k]);
-  const why=miss.length?'ناقص: '+miss.join('، '):!/^\d{9}$/.test(r.sid)?'رقم الهوية ليس 9 أرقام':have.has(r.sid)?'مسجل من قبل':seen.has(r.sid)?'مكرر في الملف':'';
-  if(!why)seen.add(r.sid);return{r,why,odd:!why&&!luhn(r.sid)}})}
+  const why=miss.length?'ناقص: '+miss.join('، '):!/^\d{9}$/.test(r.sid)?'رقم الهوية ليس 9 أرقام':have.has(r.sid)?'مسجل من قبل':seen.has(r.sid)?'مكرر في الملف':kind=='tea'&&nameTaken(r.name)?'الاسم موجود في '+nameTaken(r.name).area:kind=='tea'&&seenN.has(norm(r.name))?'الاسم مكرر في الملف':'';
+  if(!why){seen.add(r.sid);seenN.add(norm(r.name))}return{r,why,odd:!why&&!luhn(r.sid)}})}
 function preview(){const list=checkRows(),ok=list.filter(x=>!x.why).length,odd=list.filter(x=>x.odd).length,{kind,course,area}=pre;
  return `<h2>مراجعة بيانات ${kind=='stu'?'الطلاب':'المدرسين'} قبل الاعتماد</h2>
  <p class="c">${kind=='stu'?`الدورة: ${h(course.no+' — '+course.type+' — '+course.teacher)}<br>`:''}المنطقة: ${h(area)}<br>صالح للإضافة: <strong>${ok}</strong> — متروك: <strong>${list.length-ok}</strong>${odd?` — هويات تحتاج تدقيقًا: <strong>${odd}</strong>`:''}</p>
  <div class="bar"><button class="p" data-a="impok" ${ok?'':'disabled'}>✅ اعتماد (${ok})</button><button data-a="impno">إلغاء</button></div>`+
  table(['#','النتيجة',...COLS[kind].map(k=>HEAD[k])],list.map((x,i)=>`<tr><td>${i+1}</td><td><span class="tag ${x.why||x.odd?'w8':''}">${h(x.why||(x.odd?'صالح — دقق الهوية':'صالح'))}</span></td>${COLS[kind].map(k=>`<td>${h(x.r[k])}</td>`).join('')}</tr>`))}
-function approveImport(){const {kind,course,area}=pre,ok=checkRows().filter(x=>!x.why).map(x=>x.r);pre=null;dirty=false;
+async function approveImport(){const {kind,course,area}=pre;let ok=checkRows().filter(x=>!x.why).map(x=>x.r);pre=null;dirty=false;
+ if(kind=='tea'){const out=await Promise.all(ok.map(r=>idElsewhere(r.sid))),skip=ok.filter((r,i)=>out[i]);ok=ok.filter((r,i)=>!out[i]);
+  if(skip.length)alert('لم يُضافوا لأنهم مسجلون في مركز آخر: '+skip.map(r=>r.name).join('، '))}
  for(const r of ok){
   if(kind=='tea')putTeacher({...r,area});
   else{const s={...r,key:course.no+'_'+r.sid,area,course:course.no};students.push(s);if(!DEMO)db.collection('students').doc(s.key).set(s).catch(fail)}}
- if(kind=='stu'&&ok.length)sync(course.no);if(DEMO)local();alert('تمت إضافة '+ok.length)}
+ if(kind=='stu'&&ok.length)sync(course.no);if(DEMO)local();render();alert('تمت إضافة '+ok.length)}
 const supervisor=a=>admin()?users.filter(u=>u.role==='area'&&u.area===a&&u.active).map(u=>u.name).join('، '):me.name||'';
 function exportXl(kind){if(!window.XLSX)return alert('تعذّر تحميل مكتبة Excel. اتصل بالإنترنت وأعد فتح التطبيق.');
  const byName=(a,b)=>a.name.localeCompare(b.name,'ar');let rows,name,widths;
@@ -152,8 +185,10 @@ const xlBar=k=>`<div class="bar"><button class="p" data-exp="${k}">📤 ${k=='st
 const fields=`<label>رقم الهوية<input name="sid" inputmode="numeric" maxlength="9" required></label><label>الاسم رباعي<input name="name" required></label>`;
 const phoneField=`<label>رقم الجوال<input name="phone" type="tel" maxlength="14" required></label>`;
 function teachersTab(){const list=teach.filter(r=>!admin()||!area||r.area===area).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
- return `<form class="f" id="td">${admin()?`<label>المنطقة<select name="area" id="ta">${opts(AR(),area)}</select></label>`:''}${fields}${phoneField}<button class="p">حفظ المدرس</button></form>`+xlBar('tea')+`<p>عدد المدرسين: ${list.length}</p>`+
- table(['رقم الهوية','الاسم','الجوال','المنطقة','إجراءات'],list.map(r=>`<tr><td>${h(r.sid)}</td><td>${h(r.name)}</td><td>${h(r.phone)}</td><td>${h(r.area)}</td><td><button class="d" data-t="${h(r.sid)}">حذف</button></td></tr>`))}
+ const t=teach.find(x=>x.sid===tEdit),fill=t?`<input type="hidden" name="edit" value="1">`:'';
+ let form=`${fields}${phoneField}`;if(t)form=form.replace('name="sid"',`name="sid" readonly value="${h(t.sid)}"`).replace('name="name"',`name="name" value="${h(t.name)}"`).replace('name="phone"',`name="phone" value="${h(t.phone)}"`);
+ return `<form class="f" id="td">${admin()?`<label>المنطقة<select name="area" id="ta">${opts(AR(),t?.area||area)}</select></label>`:''}${fill}${form}<button class="p">${t?'حفظ التعديل':'إضافة المدرس'}</button>${t?'<button type="button" data-a="tno">إلغاء</button>':''}</form>`+xlBar('tea')+`<p>عدد المدرسين: ${list.length}</p>`+
+ table(['رقم الهوية','الاسم','الجوال','المنطقة','إجراءات'],list.map(r=>`<tr><td>${h(r.sid)}</td><td>${h(r.name)}</td><td>${h(r.phone)}</td><td>${h(r.area)}</td><td class="x"><button data-te="${h(r.sid)}">✏️ تعديل</button> <button class="d" data-t="${h(r.sid)}">حذف</button></td></tr>`))}
 // يقبل الأرقام العربية والفارسية والمسافات، ويكمل الأصفار في أول رقم الهوية
 const loginId=s=>{s=latin(s.replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));if(s.includes('@'))return s;
  const n=s.replace(/[\s\u200e\u200f\u061c-]/g,'');return /^\d{7,9}$/.test(n)?n.padStart(9,'0')+'@dar-quran-nuseirat.app':''};
@@ -245,18 +280,20 @@ function planSums(){const f=$('#pl');if(!f)return;const cols=planCols(),val=(j,i
  conf.types.forEach((t,i)=>{let rem=0;cols.forEach((a,j)=>{const v=val(j,i);sum[j]+=v;rem+=j?-v:v});all+=rem;put(i,rem)});
  put('all',all);sum.forEach((v,j)=>f.querySelector(`[data-sum="${j}"]`).textContent=v)}
 const LISTS={types:'أسماء الدورات',areas:'المناطق',mosques:'المساجد'};
-function listsTab(){return `<form class="f" id="st"><label>سنة الخطة والدورات<input name="year" type="number" value="${conf.year}"></label><button class="p">حفظ السنة</button></form><div class="bar"><button class="d" data-a="clear">تفريغ أسماء الدورات والمناطق</button><button data-a="pull">جلب المساجد من الدورات المسجلة</button></div><div class="g">${Object.entries(LISTS).map(([k,l])=>`<div class="c"><strong>${l}</strong><form class="bar" data-add="${k}"><input name="v" required placeholder="اسم جديد"><button class="p">إضافة</button></form><ul>${conf[k].filter(Boolean).map(v=>`<li>${h(v)}<button class="d" data-k="${k}" data-v="${h(v)}">حذف</button></li>`).join('')}</ul></div>`).join('')}</div>`}
+function listsTab(){return `<form class="f" id="st"><label>سنة الخطة والدورات<input name="year" type="number" value="${conf.year}"></label><button class="p">حفظ السنة</button></form><div class="bar"><button data-a="pull">جلب المساجد من الدورات المسجلة</button></div><div class="g">${Object.entries(LISTS).map(([k,l])=>`<div class="c"><strong>${l}</strong><form class="bar" data-add="${k}"><input name="v" required placeholder="اسم جديد"><button class="p">إضافة</button></form><ul>${conf[k].filter(Boolean).map(v=>`<li>${h(v)}<button data-rk="${k}" data-v="${h(v)}">تعديل</button><button class="d" data-k="${k}" data-v="${h(v)}">حذف</button></li>`).join('')}</ul></div>`).join('')}</div>`}
 const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'],SLOTS=['الظهر','العصر','المغرب','العشاء'];
 const checks=(n,a,cur)=>a.map(x=>`<label class="chk"><input type="checkbox" name="${n}" value="${x}" ${cur.includes(x)?'checked':''}>${x}</label>`).join('');
 function schedule(c){const cur=c.time||'',parts=cur.split('، ');return `<fieldset><legend>مواعيد الدورة${cur?' (الحالي: '+h(cur)+')':''}</legend>${DAYS.map((d,i)=>{const x=parts.find(p=>p.startsWith(d+' '))||'',slot=SLOTS.find(s=>x.includes(s))||'',at=(x.match(/\d\d:\d\d/)||[''])[0];
  return `<div class="bar"><label class="chk" style="min-width:110px"><input type="checkbox" name="day" value="${d}" ${x?'checked':''}>${d}</label><select name="slot${i}"><option value="">— الفترة —</option>${opts(SLOTS,slot)}</select><label class="chk">أو الساعة<input name="at${i}" type="time" value="${at}"></label></div>`}).join('')}</fieldset>`}
-function teacherOpts(a,cur){const n=teach.filter(r=>r.area===a).map(r=>r.name).sort((x,y)=>x.localeCompare(y,'ar'));
- if(cur&&!n.includes(cur))n.unshift(cur);
- return `<option value="">${n.length?'اختر المدرس':'لا يوجد مدرسون لهذا المركز، أضفهم من تبويب المدرسون'}</option>`+opts(n,cur)}
+function teacherOpts(a,cur){const seen=new Set(),mine=[],rest=[];
+ for(const r of pool()){const k=norm(r.name);if(seen.has(k))continue;seen.add(k);(r.area===a?mine:rest).push(r.name)}
+ const sort=l=>l.sort((x,y)=>x.localeCompare(y,'ar'));if(cur&&!seen.has(norm(cur)))mine.push(cur);
+ const group=(label,l)=>l.length?`<optgroup label="${h(label)}">${opts(sort(l),cur)}</optgroup>`:'';
+ return `<option value="">${seen.size||cur?'اختر المدرس':'لا يوجد مدرسون، أضفهم من تبويب المدرسون'}</option>`+group('مدرسو المنطقة',mine)+group('باقي المدرسين',rest)}
 function form(){const c=edit,f=(k,l,t='text',x='')=>`<label>${l}<input name="${k}" type="${t}" value="${h(c[k])}" ${x}></label>`,
  s=(k,l,a,v=c[k])=>`<label>${l}<select name="${k}">${opts(a,v)}</select></label>`;
  if(c.exam)return `<form class="f" id="cf"><strong style="grid-column:1/-1">اختبار الدورة ${c.no} — ${h(c.type)} — ${h(c.teacher)} (المشاركون: ${c.count})</strong>${f('date','تاريخ الاختبار','date','required')}${f('examiner','المختبِر','text','required')}${f('pass','عدد الناجحين','number','min="1" required')}${s('status','حالة الدورة',conf.statuses,!c.status||c.status===conf.statuses[0]?conf.statuses[1]:newStatus(c.status))}<button class="p">حفظ نتيجة الاختبار</button><button type="button" data-a="cancel">إلغاء</button></form>`;
- return `<form class="f" id="cf">${admin()&&!c.no?`<label>المركز<select name="area">${opts(AR(),c.area||area)}</select></label>`:''}${s('type','عنوان الدورة',conf.types)}<label>اسم المدرس<select name="teacher" required>${teacherOpts(admin()?c.area||area||AR()[0]:me.area,c.teacher)}</select></label><datalist id="dm">${opts(conf.mosques)}</datalist>${f('count','عدد المشاركين','number','min="0" required'+(registered(c.no)?' readonly title="يُحسب من الطلاب المسجلين"':''))}${f('mosque','اسم المسجد','text','list="dm" required')}${schedule(c)}${f('notes','الملاحظات')}<button class="p">حفظ الدورة</button><button type="button" data-a="cancel">إلغاء</button></form>`}
+ return `<form class="f" id="cf">${admin()&&!c.no?`<label>المركز<select name="area">${opts(AR(),c.area||area)}</select></label>`:''}${s('type','عنوان الدورة',conf.types)}<label>اسم المدرس<select name="teacher" required>${teacherOpts(admin()?c.area||area||AR()[0]:me.area,c.teacher)}</select></label><datalist id="dm">${opts(conf.mosques)}</datalist>${f('count','عدد المشاركين','number','min="0" required'+(registered(c.no)?' readonly title="يُحسب من الطلاب المسجلين"':''))}${f('mosque','اسم المسجد','text','list="dm" required')}<button type="button" data-a="mosque">➕ مسجد جديد</button>${schedule(c)}${f('notes','الملاحظات')}<button class="p">حفظ الدورة</button><button type="button" data-a="cancel">إلغاء</button></form>`}
 
 let fType='',fStatus='';
 const shownCourses=()=>courses.filter(c=>(admin()?!area||c.area===area:c.area===me.area)&&(!fType||c.type===fType)&&(!fStatus||newStatus(c.status)===fStatus)).sort((a,b)=>a.no-b.no);
@@ -280,7 +317,7 @@ function render(){
   if(pick)x+=`<div class="g">${AR().map(a=>`<button class="c" data-go="${h(a)}">📍 ${h(a)}</button>`).join('')||'أضف المناطق من الإعدادات'}</div>`}
  if(tab=='dash'){x+=progress()+(admin()?stats(courses.filter(c=>!area||c.area===area),area||'الإحصائية الإجمالية'):'')}
  if(tab=='prog')x+=progPage();
- if(tab=='list'){x+=`<div class="bar"><button class="p" data-a="new">➕ إضافة دورة</button><button data-a="csv">📄 تصدير Excel (CSV)</button><button data-a="print">🖨️ طباعة</button></div>`+(edit?form():'')+filterBar(list.length)+
+ if(tab=='list'){x+=`<div class="bar"><button class="p" data-a="new">➕ إضافة دورة</button><button data-a="mosque">🕌 إضافة مسجد</button><button data-a="csv">📄 تصدير Excel (CSV)</button><button data-a="print">🖨️ طباعة</button></div>`+(edit?form():'')+filterBar(list.length)+
   table(['الدورة',...(admin()?['المنطقة']:[]),'المدرس','المشاركون','المسجد','المواعيد','الحالة','<span class="x">إجراءات</span>'],list.map(c=>`<tr><td><strong>${h(c.type)}</strong></td>${admin()?`<td>${h(c.area)}</td>`:''}<td>${h(shortName(c.teacher))}</td><td><span class="tag">${h(c.count)}</span></td><td>${h(c.mosque)}</td><td class="tm">${String(c.time||'').split('، ').filter(Boolean).map(x=>`<span class="tag">${h(x.replace('الساعة ',''))}</span>`).join(' ')}</td><td><span class="tag ${c.date?'':'w8'}">${h(newStatus(c.status))}</span></td><td class="x">${admin()?`<button data-x="${c.no}">📝 الاختبار</button> `:''}<button data-e="${c.no}">✏️ تعديل</button> <button class="d" data-d="${c.no}">حذف</button></td></tr>`))}
  if(tab=='sup'){x+=DEMO?'<p>إضافة المشرفين تحتاج ربط البرنامج بـ Firebase (راجع ملف التعليمات).</p>':
   supForm()+
@@ -296,10 +333,11 @@ function render(){
 m.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.eye||d.mode)return loginClick(b);
  if(!me)return;
- if(d.tab){tab=d.tab;supEdit=null;edit=null;pre=null;dirty=false;document.body.classList.remove('nav');scrollTo(0,0)}else if(d.b)basis=d.b;else if(d.go!==undefined){area=d.go;pick=false}
+ if(d.tab){tab=d.tab;tEdit=null;supEdit=null;edit=null;pre=null;dirty=false;document.body.classList.remove('nav');scrollTo(0,0)}else if(d.b)basis=d.b;else if(d.go!==undefined){area=d.go;pick=false}
+ else if(d.rk){rename(d.rk,d.v);return}else if(d.a=='mosque'){addMosque(b);return}
+ else if(d.te){tEdit=d.te;dirty=true;render();scrollTo(0,0);return}else if(d.a=='tno'){tEdit=null;dirty=false}
  else if(d.k){if(d.k=='areas'&&courses.some(c=>c.area===d.v))return alert('لا يمكن حذف منطقة فيها دورات');if(!confirm('حذف «'+d.v+'»؟'))return;
   conf={...conf,[d.k]:d.k=='areas'?conf.areas.map(a=>a===d.v?'':a):conf[d.k].filter(v=>v!==d.v)};saveConf()}
- else if(d.a=='clear'){if(!confirm('حذف كل أسماء الدورات والمناطق وأرقام الخطة؟'))return;conf={...conf,types:[],areas:courses.length?conf.areas.map(()=>''):[],plan:{}};area='';saveConf()}
  else if(d.a=='pick')pick=!pick;
  else if(d.a=='pull'){const u=(k,f)=>[...new Set([...conf[k],...courses.map(c=>c[f])].filter(Boolean))];conf={...conf,mosques:u('mosques','mosque'),teachers:u('teachers','teacher')};saveConf()}else if(d.a=='new'&&(!conf.types.length||!AR().length))return alert('أضف المناطق وأسماء الدورات من الإعدادات أولًا');else if(d.a=='new')edit={count:0,pass:0};else if(d.a=='cancel')edit=null;
  else if(d.x)edit={...courses.find(c=>c.no==d.x),exam:true};
@@ -353,9 +391,13 @@ m.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(ne
   dirty=false;putStudent({key,sid,name:v.name.trim(),area:c.area,course:c.no},key)}
  if(f.id=='td'){const sid=latin(v.sid),ar=admin()?v.area:me.area;
   if(!/^\d{9}$/.test(sid))return alert('رقم الهوية يتكون من 9 أرقام');if(!ar)return alert('أضف المناطق أولًا');
-  if(teach.some(r=>r.sid==sid)&&!confirm('المدرس مسجل. هل تحدّث بياناته؟'))return;
+  const old=v.edit?teach.find(r=>r.sid===sid):null,name=v.name.trim(),same=!old&&teach.find(r=>r.sid===sid);
+  if(same)return alert('هذا المدرس مسجل مسبقًا: '+same.name+' — '+same.area);
+  const dup=nameTaken(name,old?.name);if(dup)return alert('هذا المدرس مسجل مسبقًا: '+dup.name+' — '+dup.area);
+  if(!old&&await idElsewhere(sid))return alert('رقم الهوية مسجل لمدرس في مركز آخر، ولم تتم الإضافة');
   if(!luhn(sid)&&!confirm('خانة التحقق لا تطابق، وقد يكون الرقم خاطئًا. هل تحفظه؟'))return;
-  dirty=false;putTeacher({sid,name:v.name.trim(),phone:latin(v.phone),area:ar});render()}
+  dirty=false;tEdit=null;putTeacher({sid,name,phone:latin(v.phone),area:ar});
+  if(old&&old.name!==name)courses.filter(c=>c.teacher===old.name&&c.area===old.area).forEach(c=>save({...c,teacher:name}));render()}
  if(f.id=='sf'){const btn=f.querySelector('.p');btn.disabled=true;try{await saveSupervisor(v)}finally{btn.disabled=false}}};
 function csv(){const k=['no','area','type','teacher','count','mosque','time','date','examiner','pass','status','notes'];
  const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
@@ -386,6 +428,11 @@ else{firebase.initializeApp(CFG);db=firebase.firestore();db.enablePersistence({s
   try{const d=(await db.doc('users/'+u.uid).get()).data();if(!d||!d.active){m.textContent='هذا الحساب غير مفعّل. راجع المشرف العام.';return}
    me=d;const q=db.collection('courses');
    const watch=(ref,fn)=>unsub.push(ref.onSnapshot(s=>{fn(s);if(!edit&&!dirty)render();net()},fail));
+   watch(db.collection('names'),s=>names=s.docs.map(x=>x.data()));
+   watch(db.doc('users/'+u.uid),s=>{const d=s.data();if(d&&d.area!==me.area)location.reload()});
+   // تعبئة دليل الأسماء بالمدرسين المسجلين سابقًا (يقوم بها المشرف العام تلقائيًا)
+   if(admin())Promise.all([db.collection('teachers').get(),db.collection('names').get()]).then(([t,n])=>{const have=new Set(n.docs.map(x=>x.id));
+    t.docs.map(x=>x.data()).filter(r=>!have.has(norm(r.name))).forEach(r=>db.collection('names').doc(norm(r.name)).set({name:r.name,area:r.area}).catch(fail))}).catch(()=>{});
    watch(db.doc('config/main'),s=>conf={...DEF,...s.data(),statuses:DEF.statuses});
    watch(admin()?q:q.where('area','==',me.area),s=>courses=s.docs.map(x=>x.data()));
    const tq=db.collection('teachers');watch(admin()?tq:tq.where('area','==',me.area),s=>teach=s.docs.map(x=>x.data()));
