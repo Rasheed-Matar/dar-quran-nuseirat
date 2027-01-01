@@ -73,7 +73,7 @@ const CFG={apiKey:"AIzaSyCAE90p-Fw59BEOM5_uiLpKS6sGRbMqw5Y",authDomain:"dar-qura
 const DEMO=!CFG.apiKey;
 const DEF={areas:[],
 types:[],statuses:["دورة قائمة","تم الاختبار","تم استخراج الشهادات"],year:2026,mosques:[],teachers:[],plan:{}};
-let db,me,conf=DEF,courses=[],users=[],tab='dash',area='',edit=null,unsub=[],basis='all',dirty=false,pick=false,students=[],sc='',teach=[];
+let db,me,conf=DEF,courses=[],users=[],tab='dash',area='',edit=null,unsub=[],basis='done',dirty=false,pick=false,students=[],sc='',teach=[];
 const newStatus=v=>v==='الشهادات عالقة'?'تم الاختبار':v;
 // اسم ثنائي: الأول والعائلة، مع إبقاء الأسماء المركبة (عبد الله، أبو عون، صلاح الدين)
 const shortName=n=>{const p=String(n||'').trim().replace(/(^|\s)(عبد|أبو|ابو|آل)\s+/g,'$1$2\u00a0').replace(/\s+(الله|الدين)(?=\s|$)/g,'\u00a0$1').split(/ +/);return p.length>2?p[0]+' '+p[p.length-1]:p.join(' ')};
@@ -131,10 +131,13 @@ function approveImport(){const {kind,course,area}=pre,ok=checkRows().filter(x=>!
 const supervisor=a=>admin()?users.filter(u=>u.role==='area'&&u.area===a&&u.active).map(u=>u.name).join('، '):me.name||'';
 function exportXl(kind){if(!window.XLSX)return alert('تعذّر تحميل مكتبة Excel. اتصل بالإنترنت وأعد فتح التطبيق.');
  const byName=(a,b)=>a.name.localeCompare(b.name,'ar');let rows,name,widths;
- if(kind=='tea'){const a=admin()?area:me.area,list=teach.filter(r=>!a||r.area===a).sort((x,y)=>x.area.localeCompare(y.area,'ar')||byName(x,y));
-  if(!list.length)return alert('لا يوجد مدرسون للتصدير');
-  rows=[['م','المنطقة','مشرف المنطقة','رقم الهوية','اسم المدرس','رقم الجوال'],...list.map((r,i)=>[i+1,r.area,supervisor(r.area),r.sid,r.name,r.phone||''])];
-  name='المدرسون - '+(a||'كل المناطق');widths=[6,22,28,14,30,16]}
+ if(kind=='tea'){const a=admin()?area:me.area,areas=a?[a]:[...new Set([...AR(),...teach.map(r=>r.area)])],body=[];
+  for(const ar of areas){const sups=admin()?users.filter(u=>u.role==='area'&&u.area===ar&&u.active):[me],list=teach.filter(r=>r.area===ar).sort(byName),ids=new Set(list.map(r=>r.sid)),sid=new Set(sups.map(u=>u.sid));
+   sups.forEach(u=>body.push([ar,ids.has(u.sid)?'مشرف ومدرس':'مشرف',u.sid||'',u.name||'',u.phone||'']));
+   list.filter(r=>!sid.has(r.sid)).forEach(r=>body.push([ar,'مدرس',r.sid,r.name,r.phone||'']))}
+  if(!body.length)return alert('لا توجد بيانات للتصدير');
+  rows=[['م','المنطقة','الصفة','رقم الهوية','الاسم','رقم الجوال'],...body.map((r,i)=>[i+1,...r])];
+  name='المدرسون - '+(a||'كل المناطق');widths=[6,22,14,14,32,16]}
  else{const c=courses.find(x=>x.no==sc),list=students.filter(s=>s.course==sc).sort(byName);
   if(!list.length)return alert('لا يوجد طلاب في هذه الدورة');
   rows=[['رقم الدورة',c.no],['الدورة',c.type],['المدرس',c.teacher],['المنطقة',c.area],['مشرف المنطقة',supervisor(c.area)],['المسجد',c.mosque],[],['م','رقم الهوية','اسم الطالب'],...list.map((s,i)=>[i+1,s.sid,s.name])];
@@ -183,17 +186,18 @@ function stats(list,title){
 const AR=()=>conf.areas.filter(Boolean);
 const goal=(a,t)=>conf.plan?.[conf.year]?.[a]?.[t]||{c:0,p:0};
 const target=(a,k)=>conf.types.reduce((s,t)=>s+ +goal(a,t)[k],0);
-const done=(a,t)=>{const l=courses.filter(c=>+String(c.no).slice(0,4)==conf.year&&(a=='_main'||c.area===a)&&(!t||c.type===t)&&(basis=='all'||c.date));return{c:l.length,p:l.reduce((s,c)=>s+ +c.count,0)}};
+const done=(a,t)=>{const l=courses.filter(c=>+String(c.no).slice(0,4)==conf.year&&(a=='_main'||c.area===a)&&(!t||c.type===t)&&(basis=='all'||c.date));return{c:l.length,p:l.reduce((s,c)=>s+ +(basis=='done'?c.pass:c.count),0)}};
 function meter(label,v,g){const x=g?Math.round(v/g*100):0;return `<div>${label}: ${v} من ${g} (${g?x+'%':'لا خطة'})<div class="pb"><i style="width:${Math.min(x,100)}%;background:${x<50?'var(--r)':x<80?'#d99a1e':'var(--g)'}"></i></div></div>`}
 const planKey=()=>admin()?area||'_main':me.area;
 const planName=k=>k=='_main'?'الخطة الرئيسية':k;
 function ring(v,g,size){const x=g?Math.round(v/g*100):0;return `<span class="ring" style="--p:${Math.min(x,100)};--rc:${x<50?'var(--r)':x<80?'#d99a1e':'var(--g)'}${size?';--s:'+size+'px':''}"><b>${g?x+'%':'—'}</b></span>`}
-const basisBar=()=>`<div class="bar"><button data-b="all" class="${basis=='all'?'on':''}">كل الطلاب المسجلين</button><button data-b="done" class="${basis=='done'?'on':''}">طلاب الدورات المنجزة</button></div>`;
+const basisBar=()=>`<div class="bar"><button data-b="done" class="${basis=='done'?'on':''}">المنجز (الناجحون)</button><button data-b="all" class="${basis=='all'?'on':''}">كل الطلاب المسجلين</button></div>`;
+const doneWord=()=>basis=='done'?'المنجز':'المسجلون';
 function progress(){const key=planKey(),d=done(key),g=target(key,'p');
- return `<h2>متابعة خطة ${conf.year} — ${h(planName(key))}</h2>`+basisBar()+`<button class="ringcard" data-tab="prog">${ring(d.p,g)}<span>${g?`<span>المطلوب: <strong>${g}</strong></span><span>المنجز: <strong>${d.p}</strong></span><span>المتبقي: <strong>${Math.max(g-d.p,0)}</strong></span>`:`<span>لم تُحدَّد خطة لسنة ${conf.year} بعد</span>`}<em>اضغط لعرض التقدم في كل الدورات ←</em></span></button>`}
+ return `<h2>متابعة خطة ${conf.year} — ${h(planName(key))}</h2>`+basisBar()+`<button class="ringcard" data-tab="prog">${ring(d.p,g)}<span>${g?`<span>المطلوب: <strong>${g}</strong></span><span>${doneWord()}: <strong>${d.p}</strong></span><span>المتبقي: <strong>${Math.max(g-d.p,0)}</strong></span>`:`<span>لم تُحدَّد خطة لسنة ${conf.year} بعد</span>`}<em>اضغط لعرض التقدم في كل الدورات ←</em></span></button>`}
 function progPage(){const key=planKey();
  return `<div class="bar"><button data-tab="dash">→ رجوع</button>${admin()?`<select id="area"><option value="">الخطة الرئيسية</option>${opts(AR(),area)}</select>`:''}</div><h2>التقدم في كل الدورات ${conf.year} — ${h(planName(key))}</h2>`+basisBar()+
- `<div class="rings">${conf.types.map(t=>{const v=done(key,t).p,g=+goal(key,t).p;return `<div class="c">${ring(v,g)}<strong>${h(t)}</strong><span>${g?`المنجز ${v} من ${g}<br>المتبقي ${Math.max(g-v,0)}`:`لا خطة<br>المسجلون ${v}`}</span></div>`}).join('')||'<p>أضف أسماء الدورات من الإعدادات</p>'}</div>`}
+ `<div class="rings">${conf.types.map(t=>{const v=done(key,t).p,g=+goal(key,t).p;return `<div class="c">${ring(v,g)}<strong>${h(t)}</strong><span>${g?`${doneWord()} ${v} من ${g}<br>المتبقي ${Math.max(g-v,0)}`:`لا خطة<br>${doneWord()} ${v}`}</span></div>`}).join('')||'<p>أضف أسماء الدورات من الإعدادات</p>'}</div>`}
 const planCols=()=>['_main',...AR()];
 function planTab(){const cols=planCols(),years=`<p class="c">خطة سنة <strong>${conf.year}</strong> (تُغيَّر السنة من الإعدادات). اكتب الأرقام العامة، ثم وزّع على كل مشرف حصته، ثم اضغط «حفظ الخطة».</p>`;
  if(!conf.types.length||!AR().length)return '<p class="c">أضف المناطق وأسماء الدورات من الإعدادات أولًا.</p>';
@@ -214,7 +218,7 @@ function teacherOpts(a,cur){const n=teach.filter(r=>r.area===a).map(r=>r.name).s
  return `<option value="">${n.length?'اختر المدرس':'لا يوجد مدرسون لهذا المركز، أضفهم من تبويب المدرسون'}</option>`+opts(n,cur)}
 function form(){const c=edit,f=(k,l,t='text',x='')=>`<label>${l}<input name="${k}" type="${t}" value="${h(c[k])}" ${x}></label>`,
  s=(k,l,a,v=c[k])=>`<label>${l}<select name="${k}">${opts(a,v)}</select></label>`;
- if(c.exam)return `<form class="f" id="cf"><strong style="grid-column:1/-1">اختبار الدورة ${c.no} — ${h(c.type)} — ${h(c.teacher)} (المشاركون: ${c.count})</strong>${f('date','تاريخ الاختبار','date','required')}${f('examiner','المختبِر','text','required')}${f('pass','عدد الناجحين','number','min="1" required')}${s('status','حالة الدورة',conf.statuses,newStatus(c.status))}<button class="p">حفظ نتيجة الاختبار</button><button type="button" data-a="cancel">إلغاء</button></form>`;
+ if(c.exam)return `<form class="f" id="cf"><strong style="grid-column:1/-1">اختبار الدورة ${c.no} — ${h(c.type)} — ${h(c.teacher)} (المشاركون: ${c.count})</strong>${f('date','تاريخ الاختبار','date','required')}${f('examiner','المختبِر','text','required')}${f('pass','عدد الناجحين','number','min="1" required')}${s('status','حالة الدورة',conf.statuses,!c.status||c.status===conf.statuses[0]?conf.statuses[1]:newStatus(c.status))}<button class="p">حفظ نتيجة الاختبار</button><button type="button" data-a="cancel">إلغاء</button></form>`;
  return `<form class="f" id="cf">${admin()&&!c.no?`<label>المركز<select name="area">${opts(AR(),c.area||area)}</select></label>`:''}${s('type','عنوان الدورة',conf.types)}<label>اسم المدرس<select name="teacher" required>${teacherOpts(admin()?c.area||area||AR()[0]:me.area,c.teacher)}</select></label><datalist id="dm">${opts(conf.mosques)}</datalist>${f('count','عدد المشاركين','number','min="0" required'+(registered(c.no)?' readonly title="يُحسب من الطلاب المسجلين"':''))}${f('mosque','اسم المسجد','text','list="dm" required')}${schedule(c)}${f('notes','الملاحظات')}<button class="p">حفظ الدورة</button><button type="button" data-a="cancel">إلغاء</button></form>`}
 
 let fType='',fStatus='';
