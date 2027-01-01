@@ -226,6 +226,11 @@ function progress(){const key=planKey(),d=done(key),g=target(key,'p');
 function progPage(){const key=planKey();
  return `<div class="bar"><button data-tab="dash">→ رجوع</button>${admin()?`<select id="area"><option value="">الخطة الرئيسية</option>${opts(AR(),area)}</select>`:''}</div><h2>التقدم في كل الدورات ${conf.year} — ${h(planName(key))}</h2>`+basisBar()+
  `<div class="rings">${conf.types.map(t=>{const v=done(key,t).p,g=+goal(key,t).p;return `<div class="c">${ring(v,g)}<strong>${h(t)}</strong><span>${g?`${doneWord()} ${v} من ${g}<br>المتبقي ${Math.max(g-v,0)}`:`لا خطة<br>${doneWord()} ${v}`}</span></div>`}).join('')||'<p>أضف أسماء الدورات من الإعدادات</p>'}</div>`}
+// صفحة المشرف الميداني: خطته المطلوبة ومدى إنجازها
+function myPlan(){const key=me.area,types=conf.types.filter(t=>+goal(key,t).p);
+ let sn=0,sd=0;const rows=types.map(t=>{const n=+goal(key,t).p,v=done(key,t).p;sn+=n;sd+=Math.min(v,n);return `<tr><td><strong>${h(t)}</strong></td><td>${n}</td><td>${done(key,t).p}</td><td>${Math.max(n-v,0)}</td></tr>`});
+ const total=types.reduce((a,t)=>a+done(key,t).p,0);
+ return `<h2>الخطة المطلوبة ${conf.year} — ${h(key)}</h2>`+basisBar()+(types.length?table(['الدورة','المطلوب',doneWord(),'المتبقي'],rows,`<tr><td>المجموع</td><td>${sn}</td><td>${total}</td><td>${sn-sd}</td></tr>`):`<p class="c">لم يحدد المشرف العام خطتك لسنة ${conf.year} بعد.</p>`)}
 const planCols=()=>['_main',...AR()];
 function planTab(){const cols=planCols(),years=`<p class="c">خطة سنة <strong>${conf.year}</strong> (تُغيَّر السنة من الإعدادات). اكتب الأرقام العامة، ثم وزّع على كل مشرف حصته، ثم اضغط «حفظ الخطة».</p>`;
  if(!conf.types.length||!AR().length)return '<p class="c">أضف المناطق وأسماء الدورات من الإعدادات أولًا.</p>';
@@ -258,7 +263,7 @@ function fit(){document.querySelectorAll('.w').forEach(w=>{const t=w.querySelect
  w.classList.remove('cards');if(w.scrollWidth>w.clientWidth+1)w.classList.add('cards')})}
 addEventListener('resize',fit);addEventListener('afterprint',fit);document.fonts?.ready.then(fit);
 addEventListener('beforeprint',()=>document.querySelectorAll('.w').forEach(w=>w.classList.remove('cards')));
-function sideNav(){const tabs=[['dash','لوحة التحكم'],['list','الدورات'],['stu','الطلاب'],['tea','المدرسون'],...(admin()?[['plan','الخطة'],['sup','المشرفون'],['set','الإعدادات'],['req','طلبات الحذف ('+pending().length+')']]:[])],cur=tab=='prog'?'dash':tab;
+function sideNav(){const tabs=[['dash','لوحة التحكم'],['list','الدورات'],['stu','الطلاب'],['tea','المدرسون'],...(!admin()?[['plan','الخطة المطلوبة']]:[]),...(admin()?[['plan','الخطة'],['sup','المشرفون'],['set','الإعدادات'],['req','طلبات الحذف ('+pending().length+')']]:[])],cur=tab=='prog'?'dash':tab;
  $('#side').hidden=$('#menu').hidden=false;$('#side').innerHTML=`<div>${tabs.map(t=>`<button data-tab="${t[0]}" class="${cur==t[0]?'on':''}">${ICON[t[0]]} ${t[1]}</button>`).join('')}</div>`}
 function render(){
  if(!me)return;
@@ -279,7 +284,7 @@ function render(){
  if(tab=='stu')x+=studentsTab();
  if(tab=='tea')x+=(admin()?`<div class="bar">${areaSelect()}</div>`:'')+teachersTab();
  if(tab=='req')x+=table(['النوع','المطلوب حذفه','المركز','القرار'],pending().map(r=>`<tr><td>${r.label}</td><td>${h(r.name)}</td><td>${h(r.area)}</td><td><button class="d" data-ok="${h(r.k+'|'+r.id)}">موافقة وحذف</button> <button data-no="${h(r.k+'|'+r.id)}">رفض</button></td></tr>`));
- if(tab=='plan')x+=planTab();
+ if(tab=='plan')x+=admin()?planTab():myPlan();
  if(tab=='set')x+=listsTab();
  m.innerHTML=x;planSums();fit();
  if(!admin())m.querySelectorAll('[data-d],[data-t],[data-s]').forEach(b=>{const k=b.dataset.d?'courses':b.dataset.t?'teachers':'students',id=b.dataset.d||b.dataset.t||b.dataset.s,wait=SETS[k][1]().find(y=>y[SETS[k][2]]==id)?.delReq;b.textContent=wait?'بانتظار الموافقة':'طلب حذف';b.disabled=!!wait})}
